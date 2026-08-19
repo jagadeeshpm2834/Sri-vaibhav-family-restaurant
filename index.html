@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#8b4513">
+<title>Sri Vaibhav Family Restaurant</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f6f4f1;color:#222}
+header{background:#8b4513;color:#fff;padding:16px;position:sticky;top:0;z-index:10}
+header h1{margin:0;font-size:22px}header p{margin:5px 0 0;font-size:14px}
+.container{max-width:1000px;margin:auto;padding:14px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 2px 8px #0001}
+h2{margin:4px 0 12px;font-size:20px}
+.tables{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.table{border:2px solid #ddd;border-radius:12px;padding:14px;background:#fff;text-align:center;font-weight:bold}
+.table.active{border-color:#8b4513;background:#fff3e8}.table small{display:block;font-weight:normal;color:#666;margin-top:5px}
+.tabs{display:flex;gap:8px;overflow:auto;margin-bottom:10px}.tab{border:0;padding:10px 14px;border-radius:20px;background:#eee;white-space:nowrap}.tab.active{background:#8b4513;color:#fff}
+.menu{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.item{border:1px solid #ddd;border-radius:10px;padding:10px;background:#fff}
+.item b{display:block;margin-bottom:6px}.price{color:#8b4513;font-weight:bold}.item button{margin-top:8px;width:100%;padding:9px;border:0;border-radius:8px;background:#8b4513;color:#fff}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.qty button{width:30px;height:30px;border:0;border-radius:6px}.danger{background:#c62828!important;color:white}.success{background:#2e7d32!important;color:white}
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.actions button,.primary{padding:12px;border:0;border-radius:9px;background:#8b4513;color:#fff;font-weight:bold}
+.total{font-size:20px;font-weight:bold;text-align:right;margin:12px 0}
+.empty{text-align:center;color:#777;padding:20px}
+@media(min-width:700px){.tables{grid-template-columns:repeat(5,1fr)}.menu{grid-template-columns:repeat(3,1fr)}.actions{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h1>🍽️ Sri Vaibhav Family Restaurant</h1>
+<p>Captain: <b>Jagadeesh</b> • 10 Tables</p>
+</header>
+
+<div class="container">
+<section class="card">
+<h2>Tables</h2>
+<div id="tables" class="tables"></div>
+</section>
+
+<section class="card">
+<h2 id="orderTitle">New Order</h2>
+<div id="categories" class="tabs"></div>
+<div id="menu" class="menu"></div>
+</section>
+
+<section class="card">
+<h2>Current KOT</h2>
+<div id="cart"></div>
+<div id="total" class="total">Total: ₹0</div>
+<div class="actions">
+<button onclick="sendKOT()">🧾 Send KOT</button>
+<button class="success" onclick="saveOrder()">💾 Save Order</button>
+<button onclick="printKOT()">🖨️ Print KOT</button>
+<button class="danger" onclick="clearOrder()">✖ Clear</button>
+</div>
+</section>
+</div>
+
+<script>
+const menuData={
+"Veg Starters":[["Paneer Manchurian",200],["Paneer Chilli",200],["Paneer 65",200],["Paneer Majestic",220],["Finger Paneer",240],["Paneer 555",220],["Mushroom Manchurian",180],["Baby Corn Manchurian",180],["Baby Corn Chilli",180],["Baby Corn 65",180],["Crispy Corn",180]],
+"Non-Veg Starters":[["Chicken Manchurian",260],["Chilli Chicken",260],["Chicken 65",260],["Chicken 555",280],["Creamy Chicken",300],["Kathmandu Chicken",299],["Dragon Chicken",290],["Chicken Majestic",290],["Lemon Chicken",260],["Butter Garlic Chicken",280],["Chicken Ghee Roast",299],["RR Chicken",290],["Chicken Pakoda",290],["Pepper Chicken",300],["Kaju Nut Chicken",310],["Honey Chicken",299],["Schezwan Chicken",299],["Chicken Lollipop (5 Pcs)",299],["Chicken Fry",270],["Chicken 8 To 8",290],["Chicken Leg (1 Pc Oil Fry)",110],["Liver Fry",290]],
+"Sea Food Starters":[["Apollo Fish",299],["Fish Fry",290],["Fish 65",290],["Fish Chilli",290],["Fish Manchurian",290],["Finger Fish",299],["Loose Prawns",310],["Prawns Chilli",310],["Prawns Manchurian",310],["Prawns 65",310]],
+"Egg Starters":[["Egg Manchurian",160],["Egg Chilli",160],["Egg 65",160],["Boiled Egg (3 Pcs)",45],["Egg Omelette",49]],
+"Veg Curries":[["Dal Fry",150],["Dal Tadka",160],["Paneer Butter Masala",220],["Kadai Paneer",220],["Mushroom Curry",200]],
+"Rice & Noodles":[["Veg Fried Rice",180],["Chicken Fried Rice",220],["Egg Fried Rice",200],["Veg Noodles",180],["Chicken Noodles",220]],
+"Biryani":[["Veg Biryani",190],["Chicken Biryani",240],["Mutton Biryani",320],["Egg Biryani",200]]
+};
+
+let selectedTable=1, category=Object.keys(menuData)[0], cart=[];
+let orders=JSON.parse(localStorage.getItem("sv_orders")||"{}");
+
+function renderTables(){
+ let el=document.getElementById("tables"); el.innerHTML="";
+ for(let i=1;i<=10;i++){
+  let count=(orders[i]||[]).reduce((s,x)=>s+x.qty,0);
+  el.innerHTML+=`<button class="table ${i===selectedTable?'active':''}" onclick="selectTable(${i})">Table ${i}<small>${count?count+" items":"Available"}</small></button>`;
+ }
+}
+function selectTable(n){selectedTable=n;cart=JSON.parse(JSON.stringify(orders[n]||[]));renderAll()}
+function renderCats(){
+ document.getElementById("categories").innerHTML=Object.keys(menuData).map(c=>`<button class="tab ${c===category?'active':''}" onclick="category='${c}';renderCats();renderMenu()">${c}</button>`).join("");
+}
+function renderMenu(){
+ document.getElementById("menu").innerHTML=menuData[category].map((x,i)=>`
+ <div class="item"><b>${x[0]}</b><span class="price">₹${x[1]}</span>
+ <button onclick="addItem('${x[0].replace(/'/g,"\\'")}',${x[1]})">+ Add</button></div>`).join("");
+}
+function addItem(name,price){
+ let x=cart.find(a=>a.name===name); if(x)x.qty++; else cart.push({name,price,qty:1});
+ renderCart();
+}
+function changeQty(i,d){cart[i].qty+=d;if(cart[i].qty<=0)cart.splice(i,1);renderCart()}
+function renderCart(){
+ let el=document.getElementById("cart");
+ if(!cart.length){el.innerHTML='<div class="empty">No items added. Select food from the menu.</div>'}
+ else el.innerHTML=cart.map((x,i)=>`<div class="row" style="padding:9px 0;border-bottom:1px solid #eee"><div><b>${x.name}</b><br>₹${x.price} × ${x.qty}</div><div class="qty"><button onclick="changeQty(${i},-1)">−</button> <b>${x.qty}</b> <button onclick="changeQty(${i},1)">+</button></div></div>`).join("");
+ let total=cart.reduce((s,x)=>s+x.price*x.qty,0);document.getElementById("total").textContent="Total: ₹"+total;
+ document.getElementById("orderTitle").textContent="Order • Table "+selectedTable;
+}
+function saveOrder(){orders[selectedTable]=cart;localStorage.setItem("sv_orders",JSON.stringify(orders));renderTables();alert("Order saved for Table "+selectedTable)}
+function sendKOT(){if(!cart.length)return alert("Add items first.");saveOrder();alert("KOT sent for Table "+selectedTable+" • Captain Jagadeesh")}
+function clearOrder(){if(confirm("Clear this table order?")){cart=[];orders[selectedTable]=[];localStorage.setItem("sv_orders",JSON.stringify(orders));renderAll()}}
+function printKOT(){
+ if(!cart.length)return alert("Add items first.");
+ let lines=cart.map(x=>`${x.name} x ${x.qty}`).join("\\n");
+ let w=window.open("","_blank");w.document.write(`<pre style="font-size:18px">SRI VAIBHAV FAMILY RESTAURANT\\nKOT\\nTable: ${selectedTable}\\nCaptain: Jagadeesh\\n--------------------\\n${lines}\\n--------------------\\nThank you!</pre>`);w.print();
+}
+function renderAll(){renderTables();renderCats();renderMenu();renderCart()}
+renderAll();
+</script>
+</body>
+</html>
